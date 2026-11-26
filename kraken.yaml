@@ -1,0 +1,55 @@
+services:
+    beacon:
+        image: ${BEACON_IMAGE-ghcr.io/harbor-hub/beacon:latest}
+        pull_policy: ${BEACON_PULL_POLICY-always}
+        restart: unless-stopped
+        logging:
+            driver: json-file
+            options:
+                max-size: 1m
+                max-file: "3"
+        labels:
+            beacon.host: 'beacon.${APP_NAME}.lh'
+        env:
+            BEACON_VERBOSE: "${BEACON_VERBOSE-true}"
+            BEACON_DEBUG: "${BEACON_DEBUG-false}"
+        ports:
+            - "${BEACON_DNS_LISTEN-127.0.0.1:5053}:53/udp"
+        volumes:
+            /var/run/docker.sock: /var/run/docker.sock
+        cmd:
+            - --dns-listen=:53?upstream=auto
+            - --dns-domain=internal,lh
+            - --network=bridge,kraken_net
+            - --record-labels=pier.
+            - --api-listen=:80
+
+    pier:
+        image: ${PIER_IMAGE-ghcr.io/harbor-hub/pier:latest}
+        pull_policy: ${PIER_PULL_POLICY-always}
+        restart: unless-stopped
+        logging:
+            driver: json-file
+            options:
+                max-size: 1m
+                max-file: "3"
+        extra_hosts:
+            - host.docker.internal:host-gateway
+        env:
+            PIER_HTTPS_CERT: "${PIER_HTTPS_CERT-}"
+            PIER_HTTPS_KEY: "${PIER_HTTPS_KEY-}"
+            PIER_TCP_RESOLVER: "${PIER_TCP_RESOLVER-beacon:53}"
+            PIER_VERBOSE: "${PIER_VERBOSE-true}"
+        ports:
+            - "${PIER_HTTP_LISTEN-127.0.0.1:80}:80"
+            - "${PIER_HTTPS_LISTEN-127.0.0.1:443}:443"
+            - "${PIER_DNS_LISTEN-127.0.0.1:5153}:5153/udp"
+        volumes:
+            ${PIER_CERTS_DIR-./certs}: /etc/pier/certs:ro
+        cmd:
+            - --dns-listen=:5153
+            - --dns-listen=:53?stub=self&upstream=auto
+            - --dns-domain=lh
+            - --http-listen=:80
+            - --https-listen=:443
+            - --source=http://beacon/api/records

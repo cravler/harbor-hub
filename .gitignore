@@ -1,0 +1,8 @@
+# Local settings and certificates
+.env.local
+certs/
+
+# Separate repositories, local notes and tools
+beacon/
+pier/
+build.sh
