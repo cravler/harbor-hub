@@ -35,6 +35,9 @@ services:
                 max-file: "3"
         extra_hosts:
             - host.docker.internal:host-gateway
+        networks:
+            kraken_net:
+                ipv4_address: ${PIER_IP-}
         env:
             PIER_HTTPS_CERT: "${PIER_HTTPS_CERT-}"
             PIER_HTTPS_KEY: "${PIER_HTTPS_KEY-}"

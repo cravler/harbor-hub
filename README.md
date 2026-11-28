@@ -156,6 +156,40 @@ PIER_HTTPS_KEY=/etc/pier/certs/key.pem
 | `PIER_HTTPS_CERT` | | Certificate path inside the container (empty = `tls://` backends only) |
 | `PIER_HTTPS_KEY` | | Key path inside the container |
 
+## Containers
+
+A container that calls `https://my-app.lh` itself (an API call, an OAuth callback) must reach Pier, not `127.0.0.1`. Pier answers DNS on port `53` for containers: `.lh` with its own IP, every other name through the upstream resolvers. Point the container's DNS at Pier:
+
+```yaml
+services:
+  app:
+    image: my-app
+    dns: container:pier.harbor-hub
+```
+
+Kraken resolves `container:pier.harbor-hub` when it creates the container. When Pier is recreated (`kraken rebuild harbor-hub`) and gets another IP, the container keeps asking the old one until it is recreated too. Give Pier a fixed IP on `kraken_net` to avoid that:
+
+1. Set the subnet of `kraken_net` and keep dynamic IPs in its upper half, in `~/.kraken/env`:
+
+```sh
+KRAKEN_NET_SUBNET=172.20.0.0/16
+KRAKEN_NET_IP_RANGE=172.20.128.0/17
+```
+
+> Kraken applies them only when it creates `kraken_net`. If it already exists, remove the containers on it (`kraken remove <app>` for every app, including `harbor-hub`) and the network (`docker network rm kraken_net`). If creating it fails with `Pool overlaps`, choose another free `/16` and adjust both values.
+
+2. Set Pier's IP in the lower half, which Docker never hands out, in `.env.local` next to `kraken.yaml`, and recreate Pier (`kraken rebuild harbor-hub`):
+
+```sh
+PIER_IP=172.20.0.53
+```
+
+> `container:pier.harbor-hub` then always resolves to `172.20.0.53`; `dns: 172.20.0.53` works too.
+
+| Variable | Default | Description |
+|---|---|---|
+| `PIER_IP` | | Pier's IP on `kraken_net` (empty = assigned by Docker); needs `KRAKEN_NET_SUBNET` |
+
 ## TCP
 
 Forward a local port to a container by name, e.g. MySQL labeled `beacon.host=mysql.my-app.internal`:
